@@ -13,6 +13,7 @@ import { audit } from '../lib/audit.js';
 import { duesYear } from '../lib/duesYear.js';
 import { familyPayer, coverFamilyDependents } from '../lib/family.js';
 import { clubToday, clubYear } from '../lib/clubDate.js';
+import { recordStripeFee } from '../lib/stripeFees.js';
 
 export async function handleStripe(request, env, path, user = null) {
   const sub = path.replace('/api/stripe', '').replace(/^\//, '');
@@ -288,6 +289,8 @@ async function handleCheckoutCompleted(session, env) {
     `).bind(memberId, year, membershipType, amountDue, amountPaid, paidDate, sessionId, sessionId).run();
   }
 
+  await recordStripeFee(env, 'memberships', sessionId);
+
   // A family payment also covers the members linked under the payer
   const coveredIds = membershipType === 'family'
     ? await coverFamilyDependents(env, memberId, year, paidDate)
@@ -350,6 +353,8 @@ async function handleDonationCompleted(session, env) {
     if (err.message?.includes('UNIQUE')) return;
     throw err;
   }
+
+  await recordStripeFee(env, 'donations', sessionId);
 
   await audit(env, {
     userId: null,

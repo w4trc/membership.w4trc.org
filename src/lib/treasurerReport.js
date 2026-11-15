@@ -29,7 +29,7 @@ function donorName(d) {
 // A dues payment with no paid date is counted in the year it is for. Binds: year, year.
 const DUES_RECEIVED = `
   SELECT ms.year AS dues_year, ms.membership_type, ms.amount_paid, ms.paid_date,
-         ms.payment_method, ms.check_number, m.callsign, m.first_name, m.last_name
+         ms.payment_method, ms.check_number, ms.stripe_fee, m.callsign, m.first_name, m.last_name
   FROM memberships ms
   JOIN members m ON m.id = ms.member_id
   WHERE ms.amount_paid > 0
@@ -42,7 +42,7 @@ const DUES_RECEIVED = `
 const DONATIONS_RECEIVED = `
   SELECT d.donor_type, d.organization_name, d.donor_name, d.donation_kind, d.amount,
          d.item_description, d.estimated_value, d.donation_date, d.payment_method,
-         d.check_number, m.callsign, m.first_name, m.last_name
+         d.check_number, d.stripe_fee, m.callsign, m.first_name, m.last_name
   FROM donations d
   LEFT JOIN members m ON m.id = d.member_id
   WHERE substr(d.donation_date, 1, 4) = ?
@@ -62,7 +62,8 @@ const YEARS_WITH_MONEY = `
  *   totals:       { dues, donations, received, payments },
  *   by_method:    [{ method, dues_count, dues, donation_count, donations, total }],
  *   dues_by_year: [{ dues_year, count, amount }],
- *   ledger:       [{ date, kind, detail, name, callsign, method, check_number, amount }],
+ *   fees:         { stripe, net, pending },
+ *   ledger:       [{ date, kind, detail, name, callsign, method, check_number, amount, fee }],
  *   items:        [{ date, name, callsign, description, estimated_value }],
  *   items_value,
  *   eastman:      { members, amount },
@@ -70,7 +71,11 @@ const YEARS_WITH_MONEY = `
  * }.
  *
  * `ledger` is every payment behind the totals, oldest first; `kind` is 'dues'
- * or 'donation'. For an online payment `check_number` is the Stripe session ID. `eastman` is what Eastman owes for the members it sponsors in
+ * or 'donation'. For an online payment `check_number` is the Stripe session ID
+ * and `fee` is what Stripe kept, or null if it hasn't been looked up yet;
+ * `fee` is null for every other payment. `fees.net` is what reached the bank:
+ * everything received less Stripe's fees. `fees.pending` counts the online
+ * payments whose fee is not known yet. `eastman` is what Eastman owes for the members it sponsors in
  * `year`; it is not part of the totals. `undated` is how many dues payments
  * had no paid date.
  */
@@ -88,6 +93,14 @@ export async function treasurerReport(env, year, now = new Date()) {
   const duesYears = new Map();
   const ledger = [];
   let undated = 0;
+  let stripeFees = 0, feesPending = 0;
+  // What Stripe kept, for an online payment; null otherwise or if not known yet
+  const feeOf = (m, r) => {
+    if (m.method !== 'stripe') return null;
+    if (r.stripe_fee == null) { feesPending++; return null; }
+    stripeFees += cents(r.stripe_fee);
+    return dollars(cents(r.stripe_fee));
+  };
 
   for (const r of dues.results) {
     const amount = cents(r.amount_paid);
@@ -104,7 +117,7 @@ export async function treasurerReport(env, year, now = new Date()) {
       kind: 'dues',
       detail: `${r.dues_year} dues${r.membership_type === 'family' ? ' (family)' : ''}`,
       name: memberName(r), callsign: r.callsign,
-      method: m.method, check_number: r.check_number, amount: dollars(amount),
+      method: m.method, check_number: r.check_number, amount: dollars(amount), fee: feeOf(m, r),
     });
   }
 
@@ -128,7 +141,7 @@ export async function treasurerReport(env, year, now = new Date()) {
     ledger.push({
       date, kind: 'donation', detail: 'Donation',
       name: donorName(d), callsign: d.callsign,
-      method: m.method, check_number: d.check_number, amount: dollars(amount),
+      method: m.method, check_number: d.check_number, amount: dollars(amount), fee: feeOf(m, d),
     });
   }
 
@@ -151,6 +164,11 @@ export async function treasurerReport(env, year, now = new Date()) {
       donations: dollars(donationTotal),
       received: dollars(duesTotal + donationTotal),
       payments: ledger.length,
+    },
+    fees: {
+      stripe: dollars(stripeFees),
+      net: dollars(duesTotal + donationTotal - stripeFees),
+      pending: feesPending,
     },
     by_method: used.map(m => ({
       ...m, dues: dollars(m.dues), donations: dollars(m.donations), total: dollars(m.dues + m.donations),
@@ -175,12 +193,13 @@ function csvCell(v) {
 
 /** The ledger as CSV, one payment per row, with item donations after it. */
 export function treasurerCsv(report) {
-  const rows = [['Date', 'Type', 'Detail', 'Name', 'Callsign', 'Method', 'Check # / Reference', 'Amount', 'Estimated Value']];
+  const rows = [['Date', 'Type', 'Detail', 'Name', 'Callsign', 'Method', 'Check # / Reference', 'Amount', 'Stripe Fee', 'Net', 'Estimated Value']];
   for (const l of report.ledger) {
-    rows.push([l.date, l.kind === 'dues' ? 'Dues' : 'Donation', l.detail, l.name, l.callsign, l.method, l.check_number, l.amount.toFixed(2), '']);
+    rows.push([l.date, l.kind === 'dues' ? 'Dues' : 'Donation', l.detail, l.name, l.callsign, l.method, l.check_number, l.amount.toFixed(2),
+      l.fee != null ? l.fee.toFixed(2) : '', l.fee != null ? (l.amount - l.fee).toFixed(2) : (l.method === 'stripe' ? '' : l.amount.toFixed(2)), '']);
   }
   for (const i of report.items) {
-    rows.push([i.date, 'Item donation', i.description, i.name, i.callsign, '', '', '',
+    rows.push([i.date, 'Item donation', i.description, i.name, i.callsign, '', '', '', '', '',
       i.estimated_value != null ? Number(i.estimated_value).toFixed(2) : '']);
   }
   return rows.map(r => r.map(csvCell).join(',')).join('\r\n');

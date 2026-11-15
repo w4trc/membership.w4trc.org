@@ -4901,6 +4901,9 @@ async function treasurer(year) {
         <div class="stat-card"><div class="stat-val">${money(r.totals.dues)}</div><div class="stat-label">Dues</div></div>
         <div class="stat-card"><div class="stat-val">${money(r.totals.donations)}</div><div class="stat-label">Donations</div></div>
         <div class="stat-card"><div class="stat-val">${r.totals.payments}</div><div class="stat-label">Payments</div></div>
+        ${r.fees.stripe || r.fees.pending ? `
+          <div class="stat-card"><div class="stat-val">${money(r.fees.stripe)}</div><div class="stat-label">Stripe fees</div></div>
+          <div class="stat-card"><div class="stat-val">${money(r.fees.net)}</div><div class="stat-label">Net received</div></div>` : ''}
       </div>
       ${r.ledger.length ? `
         <div class="card" style="margin-bottom:16px">
@@ -4935,7 +4938,7 @@ async function treasurer(year) {
         <div class="card" style="margin-bottom:16px">
           <div class="card-title">Payments</div>
           <div class="tbl-wrap"><table>
-            <thead><tr><th>Date</th><th>For</th><th>From</th><th>Method</th><th>Amount</th></tr></thead>
+            <thead><tr><th>Date</th><th>For</th><th>From</th><th>Method</th><th>Amount</th><th>Stripe fee</th></tr></thead>
             <tbody>${r.ledger.map(l => `
               <tr>
                 <td>${l.date ? escHtml(l.date) : '<span class="text-muted">—</span>'}</td>
@@ -4943,6 +4946,7 @@ async function treasurer(year) {
                 <td>${from(l)}</td>
                 <td>${cap(l.method)}${l.check_number && l.method !== 'stripe' ? ' <span class="text-muted">#' + escHtml(l.check_number) + '</span>' : ''}</td>
                 <td>${money(l.amount)}</td>
+                <td>${l.fee != null ? money(l.fee) : l.method === 'stripe' ? '<span class="text-muted">pending</span>' : ''}</td>
               </tr>`).join('')}</tbody>
           </table></div>
         </div>` : '<div class="card" style="margin-bottom:16px"><p class="text-muted" style="font-size:13px">No payments recorded for ' + r.year + '.</p></div>'}
@@ -4962,7 +4966,7 @@ async function treasurer(year) {
         </div>` : ''}
       ${r.eastman.members ? '<p class="text-muted" style="font-size:12px;margin-bottom:6px">Not included above: Eastman sponsors ' + r.eastman.members + ' member' + (r.eastman.members !== 1 ? 's' : '') + ' for ' + r.year + ' at $3 each, ' + money(r.eastman.amount) + ' in all.</p>' : ''}
       ${r.undated ? '<p class="text-muted" style="font-size:12px;margin-bottom:6px">' + r.undated + ' dues payment' + (r.undated !== 1 ? 's have' : ' has') + ' no paid date and ' + (r.undated !== 1 ? 'are' : 'is') + ' counted in the year the dues are for.</p>' : ''}
-      <p class="text-muted" style="font-size:12px">Money is counted in the year it was received: dues by paid date, donations by donation date. A renewal paid in October for next year is this year's money. Online payments are shown as charged, including the $1 processing fee; Stripe's own fees are not taken off.</p>
+      <p class="text-muted" style="font-size:12px">Money is counted in the year it was received: dues by paid date, donations by donation date. A renewal paid in October for next year is this year's money. Online payments are shown as charged, including the $1 processing fee; Net received is what reached the bank after Stripe's fees.${r.fees.pending ? ' ' + r.fees.pending + ' online payment' + (r.fees.pending !== 1 ? 's are' : ' is') + ' still waiting on its fee from Stripe and ' + (r.fees.pending !== 1 ? 'are' : 'is') + ' counted in full until it arrives; fees are checked every night.' : ''}</p>
     `);
   } catch(e) { setPage('<p class="text-muted">Error: ' + escHtml(e.data?.error || e.message) + '</p>'); }
 }

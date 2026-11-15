@@ -145,6 +145,7 @@ export async function handlePrintTreasurer(request, env) {
         <td>${esc(l.name)}${l.callsign ? ` <span class="callsign">${esc(l.callsign)}</span>` : ''}</td>
         <td>${esc(title(l.method))}${l.check_number && l.method !== 'stripe' ? ` #${esc(l.check_number)}` : ''}</td>
         <td class="num">${money(l.amount)}</td>
+        <td class="num">${l.fee != null ? money(l.fee) : l.method === 'stripe' ? 'pending' : ''}</td>
       </tr>`).join('');
 
   const itemRows = r.items.map(i => `
@@ -197,6 +198,8 @@ tfoot td { border-top: 2px solid #111; padding: 5px 6px; font-weight: bold; }
   <div><strong>${money(r.totals.dues)}</strong>Dues</div>
   <div><strong>${money(r.totals.donations)}</strong>Donations</div>
   <div><strong>${r.totals.payments}</strong>Payments</div>
+  ${r.fees.stripe || r.fees.pending ? `<div><strong>${money(r.fees.stripe)}</strong>Stripe fees</div>
+  <div><strong>${money(r.fees.net)}</strong>Net received</div>` : ''}
 </div>
 ${r.ledger.length ? `
 <h2>By payment method</h2>
@@ -213,10 +216,11 @@ ${r.dues_by_year.length ? `
 </table>` : ''}
 <h2>Payments</h2>
 <table>
-  <thead><tr><th>Date</th><th>For</th><th>From</th><th>Method</th><th class="num">Amount</th></tr></thead>
+  <thead><tr><th>Date</th><th>For</th><th>From</th><th>Method</th><th class="num">Amount</th><th class="num">Stripe fee</th></tr></thead>
   <tbody>${ledgerRows}</tbody>
-  <tfoot><tr><td colspan="4">Total</td><td class="num">${money(r.totals.received)}</td></tr></tfoot>
-</table>` : `<p class="note" style="margin-top:20px">No payments recorded for ${year}.</p>`}
+  <tfoot><tr><td colspan="4">Total</td><td class="num">${money(r.totals.received)}</td><td class="num">${money(r.fees.stripe)}</td></tr></tfoot>
+</table>
+<p class="note">Net received after Stripe's fees: ${money(r.fees.net)}.${r.fees.pending ? ` ${r.fees.pending} online payment${r.fees.pending !== 1 ? 's are' : ' is'} still waiting on its fee from Stripe and counted in full.` : ''}</p>` : `<p class="note" style="margin-top:20px">No payments recorded for ${year}.</p>`}
 ${r.undated ? `<p class="note">${r.undated} dues payment${r.undated !== 1 ? 's have' : ' has'} no paid date and ${r.undated !== 1 ? 'are' : 'is'} counted in the year the dues are for.</p>` : ''}
 ${r.eastman.members ? `<p class="note">Not included above: Eastman sponsors ${r.eastman.members} member${r.eastman.members !== 1 ? 's' : ''} for ${year} at ${money(EASTMAN_PER_MEMBER)} each, ${money(r.eastman.amount)} in all.</p>` : ''}
 ${r.items.length ? `

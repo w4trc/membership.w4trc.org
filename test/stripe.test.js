@@ -31,6 +31,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// Stands in for Stripe's session lookup that fetches a payment's fee.
+// `fee` is in cents; null means Stripe has not settled it yet.
+function stubFeeLookup(fee = 91) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({
+    payment_status: 'paid',
+    payment_intent: { latest_charge: { balance_transaction: fee === null ? 'txn_pending' : { fee } } },
+  }));
+}
+
 describe('webhook signature', () => {
   it('rejects a request with no signature header', async () => {
     const res = await handleStripe(
@@ -84,6 +93,8 @@ describe('webhook signature', () => {
 });
 
 describe('webhook: dues payment', () => {
+  beforeEach(() => { stubFeeLookup(); });
+
   it('records an individual payment', async () => {
     const member = await addMember();
 
@@ -252,6 +263,8 @@ describe('webhook: dues payment', () => {
 });
 
 describe('webhook: donation', () => {
+  beforeEach(() => { stubFeeLookup(); });
+
   it('dates a New Year\'s Eve evening donation Dec 31, Eastern time', async () => {
     vi.setSystemTime(new Date('2027-01-01T02:30:00Z')); // 9:30 PM Dec 31 in Kingsport
     const member = await addMember();
@@ -355,6 +368,44 @@ describe('webhook: donation', () => {
 
     expect(res.status).toBe(200);
     expect(await count('donations')).toBe(0);
+  });
+});
+
+describe('webhook: Stripe fee', () => {
+  it('saves the fee Stripe kept on a dues payment', async () => {
+    const lookup = stubFeeLookup(91);
+    const member = await addMember();
+
+    await deliver(duesEvent({ sessionId: 'cs_test_fee', memberId: member, year: 2026 }));
+
+    expect((await getMembership(member, 2026)).stripe_fee).toBe(0.91);
+    const [url, init] = lookup.mock.calls[0];
+    expect(url).toBe('https://api.stripe.com/v1/checkout/sessions/cs_test_fee?expand[]=payment_intent.latest_charge.balance_transaction');
+    expect(init.headers.Authorization).toBe(`Bearer ${env.STRIPE_SECRET_KEY}`);
+  });
+
+  it('saves the fee on a donation', async () => {
+    stubFeeLookup(175);
+    const member = await addMember();
+
+    await deliver(donationEvent({ memberId: member, amountTotal: 5000 }));
+
+    expect((await env.DB.prepare(`SELECT stripe_fee FROM donations`).first()).stripe_fee).toBe(1.75);
+  });
+
+  it('still records the payment when the fee is not ready or Stripe is down', async () => {
+    stubFeeLookup(null);
+    const a = await addMember();
+    await deliver(duesEvent({ sessionId: 'cs_test_a', memberId: a, year: 2026 }));
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('down', { status: 500 }));
+    const b = await addMember();
+    const res = await deliver(duesEvent({ sessionId: 'cs_test_b', memberId: b, year: 2026 }));
+
+    expect(res.status).toBe(200);
+    for (const m of [a, b]) {
+      expect(await getMembership(m, 2026)).toMatchObject({ status: 'active', amount_paid: 21, stripe_fee: null });
+    }
   });
 });
 

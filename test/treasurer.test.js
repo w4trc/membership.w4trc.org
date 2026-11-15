@@ -126,11 +126,30 @@ describe('breakdowns', () => {
     const { ledger } = await report();
 
     expect(ledger).toEqual([
-      { date: '2026-02-01', kind: 'donation', detail: 'Donation', name: 'Ann Able', callsign: 'KT4AAA', method: 'cash', check_number: null, amount: 15 },
-      { date: '2026-06-01', kind: 'donation', detail: 'Donation', name: 'Eastman', callsign: null, method: 'check', check_number: null, amount: 500 },
-      { date: '2026-07-01', kind: 'donation', detail: 'Donation', name: 'Pat Public', callsign: null, method: 'stripe', check_number: null, amount: 5 },
-      { date: '2026-10-03', kind: 'dues', detail: '2027 dues (family)', name: 'Ann Able', callsign: 'KT4AAA', method: 'check', check_number: '204', amount: 30 },
+      { date: '2026-02-01', kind: 'donation', detail: 'Donation', name: 'Ann Able', callsign: 'KT4AAA', method: 'cash', check_number: null, amount: 15, fee: null },
+      { date: '2026-06-01', kind: 'donation', detail: 'Donation', name: 'Eastman', callsign: null, method: 'check', check_number: null, amount: 500, fee: null },
+      { date: '2026-07-01', kind: 'donation', detail: 'Donation', name: 'Pat Public', callsign: null, method: 'stripe', check_number: null, amount: 5, fee: null },
+      { date: '2026-10-03', kind: 'dues', detail: '2027 dues (family)', name: 'Ann Able', callsign: 'KT4AAA', method: 'check', check_number: '204', amount: 30, fee: null },
     ]);
+  });
+
+  it("takes Stripe's fees off to show what reached the bank", async () => {
+    const ann = await addMember();
+    await paid(ann, 2026, 21, '2026-01-15', { payment_method: 'stripe', stripe_session_id: 'cs_1', stripe_fee: 0.91 });
+    await paid(await addMember(), 2026, 31, '2026-01-16', { payment_method: 'stripe', stripe_session_id: 'cs_2' });
+    await paid(await addMember(), 2026, 20, '2026-01-17', { payment_method: 'cash' });
+    await addDonation({ amount: 50, payment_method: 'stripe', stripe_session_id: 'cs_3', stripe_fee: 1.75 });
+
+    const r = await report();
+
+    expect(r.totals.received).toBe(122);
+    expect(r.fees).toEqual({ stripe: 2.66, net: 119.34, pending: 1 });
+    expect(r.ledger.map(l => l.fee)).toEqual([0.91, null, null, 1.75]);
+
+    const csv = treasurerCsv(r).split('\r\n');
+    expect(csv[1]).toMatch(/,stripe,,21\.00,0\.91,20\.09,$/);
+    expect(csv[2]).toMatch(/,stripe,,31\.00,,,$/);
+    expect(csv[3]).toMatch(/,cash,,20\.00,,20\.00,$/);
   });
 
   it('reports what Eastman owes for the year without adding it to the totals', async () => {
@@ -173,10 +192,10 @@ describe('CSV', () => {
     const csv = treasurerCsv(await report());
 
     expect(csv.split('\r\n')).toEqual([
-      'Date,Type,Detail,Name,Callsign,Method,Check # / Reference,Amount,Estimated Value',
-      '2026-01-15,Dues,2026 dues,Ann Able,KT4AAA,check,88,20.00,',
-      '2026-02-01,Donation,Donation,"Smith, Jones & Co",,check,,1250.50,',
-      '2026-03-01,Item donation,"A ""nice"" antenna",Anonymous,,,,,75.00',
+      'Date,Type,Detail,Name,Callsign,Method,Check # / Reference,Amount,Stripe Fee,Net,Estimated Value',
+      '2026-01-15,Dues,2026 dues,Ann Able,KT4AAA,check,88,20.00,,20.00,',
+      '2026-02-01,Donation,Donation,"Smith, Jones & Co",,check,,1250.50,,1250.50,',
+      '2026-03-01,Item donation,"A ""nice"" antenna",Anonymous,,,,,,,75.00',
     ]);
   });
 

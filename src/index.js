@@ -37,6 +37,7 @@ import { activateRenewedMembers } from './lib/duesYear.js';
 import { backupDatabase, backupStatus } from './lib/backup.js';
 import { syncGoogleGroups } from './lib/googleGroups.js';
 import { checkFccLicensees } from './lib/fccLicensees.js';
+import { fillStripeFees }    from './lib/stripeFees.js';
 
 const FCC_CHECK_HOUR_UTC = 14;
 
@@ -329,6 +330,11 @@ export default Sentry.withSentry(
 
     ctx.waitUntil(cleanExpiredSessions(env).catch(err => console.error('cleanExpiredSessions failed:', err)));
     ctx.waitUntil(activateRenewedMembers(env).catch(err => console.error('activateRenewedMembers failed:', err)));
+    ctx.waitUntil(
+      fillStripeFees(env)
+        .then(r => { if (r.looked_up) console.log('Stripe fees:', JSON.stringify(r)); })
+        .catch(err => console.error('fillStripeFees failed:', err))
+    );
     ctx.waitUntil(
       backupDatabase(env)
         .then(b => console.log(`Backup ${b.key}: ${b.rows} rows, ${b.size} bytes`))
