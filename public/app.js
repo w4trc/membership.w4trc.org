@@ -1443,7 +1443,7 @@ async function loadDuesTable() {
   document.getElementById('dues-table').innerHTML = list.length === 0
     ? '<p class="text-muted" style="padding:24px;text-align:center">No membership records for ' + yr + '.</p>'
     : `<div class="tbl-wrap"><table>
-        <thead><tr><th>Callsign</th><th>Name</th><th>Type</th><th>Status</th><th>Due</th><th>Paid</th><th>Method</th><th>Check #</th><th>Date</th><th></th></tr></thead>
+        <thead><tr><th>Callsign</th><th>Name</th><th>Type</th><th>Status</th><th>Due</th><th>Paid</th><th>Method</th><th>Date</th><th></th></tr></thead>
         <tbody>
           ${list.map(ms => `<tr>
             <td><span class="callsign">${escHtml(ms.callsign||'—')}</span></td>
@@ -1456,7 +1456,6 @@ async function loadDuesTable() {
             <td>$${ms.covered_by_member_id ? '0.00' : Number(ms.amount_due||0).toFixed(2)}</td>
             <td>${ms.amount_paid != null ? '$' + Number(ms.amount_paid).toFixed(2) : '<span class="text-muted">—</span>'}</td>
             <td>${escHtml(ms.payment_method||'—')}</td>
-            <td>${escHtml(ms.check_number||'—')}</td>
             <td style="color:var(--text-muted)">${ms.paid_date||'—'}</td>
             <td><button class="btn btn-sm btn-secondary" onclick="openEditDues(${ms.id})">Edit</button></td>
           </tr>`).join('')}
