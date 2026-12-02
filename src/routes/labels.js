@@ -124,6 +124,7 @@ body { font-family: Arial, Helvetica, sans-serif; color: #000; background: #e9e9
   .sheet { margin: 0; }
 }
 </style>
+<script src="https://tracking.jclab.xyz/api/script.js?siteId=db9fa9f1de11" defer></script>
 </head>
 <body>
 <div class="toolbar">
@@ -197,6 +198,7 @@ p { font-size: 15px; color: #c5cad8; }
 .signin { margin-top: 24px; font-size: 13px; }
 .signin a { color: #8b92a8; }
 </style>
+<script src="https://tracking.jclab.xyz/api/script.js?siteId=db9fa9f1de11" defer></script>
 </head>
 <body>
 <div class="card">

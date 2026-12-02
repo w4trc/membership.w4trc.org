@@ -568,6 +568,7 @@ input:focus { border-color: var(--accent); }
 @keyframes spin { to { transform: rotate(360deg); } }
 a { color: var(--accent); }
 </style>
+<script src="https://tracking.jclab.xyz/api/script.js?siteId=db9fa9f1de11" defer></script>
 </head>
 <body>
 <div class="card">
@@ -1029,6 +1030,7 @@ tr:hover td { background: #1f2438; }
 .opt-in-note { max-width: 900px; margin: 0 auto 24px; background: rgba(59,125,216,.08); border: 1px solid rgba(59,125,216,.25); border-radius: 8px; padding: 14px 18px; font-size: 13px; color: #8892aa; }
 .opt-in-note strong { color: #e8eaf0; }
 </style>
+<script src="https://tracking.jclab.xyz/api/script.js?siteId=db9fa9f1de11" defer></script>
 </head>
 <body>
 <div class="header">

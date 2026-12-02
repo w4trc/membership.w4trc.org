@@ -81,6 +81,7 @@ tbody tr:last-child td { border-bottom: none; }
   a { text-decoration: none; color: inherit; }
 }
 </style>
+<script src="https://tracking.jclab.xyz/api/script.js?siteId=db9fa9f1de11" defer></script>
 </head>
 <body>
 <header>
@@ -186,6 +187,7 @@ tfoot td { border-top: 2px solid #111; padding: 5px 6px; font-weight: bold; }
   tr { break-inside: avoid; }
 }
 </style>
+<script src="https://tracking.jclab.xyz/api/script.js?siteId=db9fa9f1de11" defer></script>
 </head>
 <body>
 <header>
@@ -266,6 +268,7 @@ function credentialPage(title, style, body) {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${esc(title)}</title>
 <style>${CREDENTIAL_STYLE}${style}</style>
+<script src="https://tracking.jclab.xyz/api/script.js?siteId=db9fa9f1de11" defer></script>
 </head>
 <body>
 ${body}

@@ -62,6 +62,7 @@ input:focus { border-color: var(--accent); }
 .success-icon { font-size: 48px; text-align: center; margin-bottom: 16px; }
 a { color: var(--accent); }
 </style>
+<script src="https://tracking.jclab.xyz/api/script.js?siteId=db9fa9f1de11" defer></script>
 </head>
 <body>
 <div class="card">

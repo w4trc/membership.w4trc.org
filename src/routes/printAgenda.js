@@ -191,6 +191,7 @@ footer { margin-top: 16px; border-top: 0.6pt solid #9AA5B1; padding-top: 4px; fo
   .bar, .motions th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 </style>
+<script src="https://tracking.jclab.xyz/api/script.js?siteId=db9fa9f1de11" defer></script>
 </head>
 <body>
 <header>
