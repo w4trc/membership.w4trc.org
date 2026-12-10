@@ -27,7 +27,7 @@ import { jsonResponse, jsonError, setCookieHeader } from '../lib/response.js';
 import { audit } from '../lib/audit.js';
 import { sendVerificationCode } from '../lib/email.js';
 import { fetchHamDB } from './lookup.js';
-import { normalizeName } from '../lib/normalize.js';
+import { normalizeName, isUsCallsign, US_CALLSIGN } from '../lib/normalize.js';
 import { duesYear } from '../lib/duesYear.js';
 import { familyPayer, familyDependents } from '../lib/family.js';
 
@@ -248,7 +248,10 @@ async function portalRegister(request, env) {
   let normalizedCallsign = null;
 
   if (callsign) {
-    normalizedCallsign = callsign.toUpperCase().replace(/[^A-Z0-9/]/g, '');
+    normalizedCallsign = callsign.toUpperCase().replace(/\s+/g, '');
+    if (!isUsCallsign(normalizedCallsign)) {
+      return jsonError('That doesn\'t look like a US callsign. Check it and try again, or leave it blank if you aren\'t licensed yet.', 400);
+    }
 
     // Check if callsign is already in the DB
     const existingMember = await env.DB.prepare(
@@ -692,6 +695,9 @@ let callsignTimer = null;
   } catch {}
 })();
 
+const US_CALLSIGN = new RegExp('${US_CALLSIGN.source}');
+const BAD_CALLSIGN = "That doesn't look like a US callsign. Check it, or leave it blank if you aren't licensed yet.";
+
 // ── Step navigation ───────────────────────────────────────────────────────
 function showStep(id) {
   document.querySelectorAll('.step').forEach(el => el.classList.remove('active'));
@@ -855,9 +861,15 @@ document.getElementById('verify-code').addEventListener('input', e => {
 // ── Step 3: Register ──────────────────────────────────────────────────────
 function scheduleCallsignLookup() {
   clearTimeout(callsignTimer);
-  const cs = document.getElementById('reg-callsign').value.trim().toUpperCase().replace(/[^A-Z0-9\\/]/g, '');
+  const cs = document.getElementById('reg-callsign').value.toUpperCase().replace(/\\s+/g, '');
   const hint = document.getElementById('callsign-hint');
   if (cs.length < 3) { hint.textContent = ''; return; }
+  if (!US_CALLSIGN.test(cs)) {
+    hint.style.color = 'var(--warn)';
+    hint.textContent = BAD_CALLSIGN;
+    return;
+  }
+  hint.style.color = '';
   hint.textContent = 'Looking up…';
   callsignTimer = setTimeout(() => lookupCallsign(cs), 700);
 }
@@ -910,6 +922,7 @@ async function doRegister() {
   const err      = document.getElementById('register-err');
   err.textContent = '';
 
+  if (callsign && !US_CALLSIGN.test(callsign.toUpperCase().replace(/\\s+/g, ''))) { err.textContent = BAD_CALLSIGN; return; }
   if (!first || !last)  { err.textContent = 'First and last name are required.'; return; }
   if (!email)           { err.textContent = 'Email address is required.'; return; }
   if (!password)        { err.textContent = 'Please choose a password.'; return; }
