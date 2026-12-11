@@ -245,20 +245,20 @@ async function getMember(request, env, user, memberId) {
                'covered_by_callsign',    (SELECT cb.callsign    FROM members cb WHERE cb.id = ms.covered_by_member_id),
                'covered_by_first_name',  (SELECT cb.first_name  FROM members cb WHERE cb.id = ms.covered_by_member_id),
                'covered_by_last_name',   (SELECT cb.last_name   FROM members cb WHERE cb.id = ms.covered_by_member_id)
-             )) FROM memberships ms WHERE ms.member_id = m.id ORDER BY ms.year DESC
+             )) FROM memberships ms WHERE ms.member_id = m.id
             ) AS memberships_json,
             (SELECT json_group_array(json_object(
                'id', n.id, 'note_text', n.note_text, 'is_private', n.is_private,
                'created_at', n.created_at,
                'author_email', (SELECT u2.email FROM users u2 WHERE u2.id = n.author_id)
-             )) FROM notes n WHERE n.member_id = m.id ORDER BY n.created_at DESC
+             )) FROM notes n WHERE n.member_id = m.id
             ) AS notes_json,
             (SELECT json_group_array(json_object(
                'id', d.id, 'donation_kind', d.donation_kind, 'amount', d.amount,
                'item_description', d.item_description, 'estimated_value', d.estimated_value,
                'donation_date', d.donation_date, 'payment_method', d.payment_method,
                'check_number', d.check_number, 'notes', d.notes, 'created_at', d.created_at
-             )) FROM donations d WHERE d.member_id = m.id ORDER BY d.donation_date DESC
+             )) FROM donations d WHERE d.member_id = m.id
             ) AS donations_json
      FROM members m WHERE m.id = ?`
   ).bind(memberId).first();
@@ -269,6 +269,12 @@ async function getMember(request, env, user, memberId) {
   try { member.memberships = JSON.parse(member.memberships_json || '[]'); } catch { member.memberships = []; }
   try { member.notes       = JSON.parse(member.notes_json       || '[]'); } catch { member.notes = []; }
   try { member.donations   = JSON.parse(member.donations_json   || '[]'); } catch { member.donations = []; }
+  // An ORDER BY beside json_group_array sorts the one aggregated row, not the
+  // array, so the arrays come back in insertion order: sort them here, newest first.
+  const desc = (a, b) => (a < b ? 1 : a > b ? -1 : 0);
+  member.memberships.sort((a, b) => b.year - a.year);
+  member.notes.sort((a, b) => desc(a.created_at, b.created_at) || b.id - a.id);
+  member.donations.sort((a, b) => desc(a.donation_date, b.donation_date) || b.id - a.id);
   delete member.memberships_json;
   delete member.notes_json;
   delete member.donations_json;
